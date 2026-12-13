@@ -1,0 +1,54 @@
+services:
+  planner:
+    build: .
+    image: family-planner:latest
+    networks:
+      - default
+      - plugin_internal
+    container_name: family-planner
+    restart: unless-stopped
+    ports:
+      - '${PORT:-3000}:3000'
+    volumes:
+      - ./data:/data # SQLite database, uploads and daily backups (must be writable by uid 1000)
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      # Only used on the very first start; the app then forces a change of the default PIN.
+      ADMIN_PIN: ${ADMIN_PIN:-1234}
+      PLUGIN_WORKER_URL: http://plugin-worker:8000
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 256M
+  plugin-worker:
+    image: family-planner-plugin-worker:latest
+    build:
+      context: .
+      dockerfile: apps/plugin-worker/Dockerfile
+    restart: unless-stopped
+    networks:
+      - plugin_internal
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 160M
+
+networks:
+  plugin_internal:
+    internal: true
